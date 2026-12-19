@@ -99,3 +99,20 @@ pub fn IsExpiredAt(payload_json: string, now_unix: int64) -> bool {
     if (exp == 0) { return false; }
     return now_unix >= exp;
 }
+
+// Verifies signature plus time claims. leeway_seconds tolerates clock skew on both exp and nbf.
+pub fn VerifyHs256At(token: string, secret: string, now_unix: int64, leeway_seconds: int64) -> Verified {
+    let v: Verified = VerifyHs256(token, secret);
+    if (!v.Ok) { return v; }
+    var leeway: int64 = leeway_seconds;
+    if (leeway < 0) { leeway = 0; }
+    let exp: int64 = ClaimI64(v.Payload, "exp");
+    if (exp > 0 && now_unix >= exp + leeway) {
+        return new Verified { Ok: false, Payload: v.Payload, Error: "expired" };
+    }
+    let nbf: int64 = ClaimI64(v.Payload, "nbf");
+    if (nbf > 0 && now_unix + leeway < nbf) {
+        return new Verified { Ok: false, Payload: v.Payload, Error: "not_yet_valid" };
+    }
+    return v;
+}

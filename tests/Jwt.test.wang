@@ -54,3 +54,14 @@ fn deterministic_signature() {
     let b: string = jwt.SignHs256(r#"{"sub":"1"}"#, "k");
     AssertEq(a, b);
 }
+
+@Test
+fn verify_at_enforces_exp_and_nbf_with_leeway() {
+    let token: string = jwt.SignHs256(r#"{"nbf":100,"exp":200}"#, "k");
+    Assert(jwt.VerifyHs256At(token, "k", 150, 0).Ok);
+    AssertEq(jwt.VerifyHs256At(token, "k", 205, 0).Error, "expired");
+    Assert(jwt.VerifyHs256At(token, "k", 205, 10).Ok);
+    AssertEq(jwt.VerifyHs256At(token, "k", 95, 0).Error, "not_yet_valid");
+    Assert(jwt.VerifyHs256At(token, "k", 95, 10).Ok);
+    Assert(!jwt.VerifyHs256At(token, "wrong", 150, 0).Ok);
+}
